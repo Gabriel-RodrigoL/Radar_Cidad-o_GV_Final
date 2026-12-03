@@ -1,3 +1,41 @@
-import { Component, AfterViewInit } from '@angular/core'; import { CommonModule } from '@angular/common'; import * as L from 'leaflet'; import { ApiService, Denuncia } from './api.service';
-@Component({standalone:true,imports:[CommonModule],template:`<main class="dashboard"><section class="panel-hero"><p class="eyebrow">Transparência</p><h1>Painel público</h1><p>Acompanhe os relatos urbanos recebidos pela plataforma.</p><a href="http://localhost:8080/api/denuncias/exportar.csv">Baixar dados em CSV</a></section><section class="metrics"><article><span>Total</span><strong>{{summary.total}}</strong></article><article><span>Recebidas</span><strong>{{summary.recebidas}}</strong></article><article><span>Em análise</span><strong>{{summary.emAnalise}}</strong></article><article><span>Resolvidas</span><strong>{{summary.resolvidas}}</strong></article></section><section class="panel-grid"><div class="panel-card map-panel"><h2>Ocorrências no mapa</h2><div id="dashboard-map" class="map"></div></div><div class="panel-card"><h2>Relatos recentes</h2><p class="privacy">Fotos anexadas não são exibidas publicamente.</p><div class="item" *ngFor="let item of items"><div><b>{{label(item.categoriaSugerida)}}</b><p>{{item.endereco || 'Localização marcada no mapa'}}</p></div><span [class.critical]="item.prioridadeSugerida==='CRITICA'">{{label(item.prioridadeSugerida)}}</span></div><p *ngIf="!items.length">Nenhuma denúncia cadastrada ainda.</p></div></section></main>`})
-export class PainelComponent implements AfterViewInit {summary={total:0,recebidas:0,emAnalise:0,resolvidas:0};items:Denuncia[]=[];private map?:L.Map;constructor(private api:ApiService){}ngAfterViewInit(){this.map=L.map('dashboard-map').setView([-20.3155,-40.3128],11);L.tileLayer('http://localhost:8080/api/localizacao/mapa/{z}/{x}/{y}.png',{attribution:'© LocationIQ © OpenStreetMap'}).addTo(this.map);this.api.summary().subscribe(s=>this.summary=s);this.api.list().subscribe(r=>{this.items=r.itens; r.itens.forEach(item=>L.circleMarker([item.latitude,item.longitude],{radius:8,color:item.prioridadeSugerida==='CRITICA'?'#c9352b':'#155b8f',fillOpacity:.8}).bindPopup(`<strong>${this.label(item.categoriaSugerida)}</strong><br>${this.label(item.prioridadeSugerida)}`).addTo(this.map!));});}label(value:string){return value.replaceAll('_',' ').toLowerCase().replace(/\b\w/g,l=>l.toUpperCase());}}
+import { AfterViewInit, ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { forkJoin, Subscription } from 'rxjs';
+import * as L from 'leaflet';
+import { ApiService, Denuncia } from './api.service';
+
+@Component({standalone:true, imports:[CommonModule,FormsModule], template:`
+<main class="dashboard">
+  <section class="panel-hero"><p class="eyebrow">Nossa cidade, em perspectiva</p><h1>Transparência que aproxima.</h1><p>Acompanhe os problemas reportados na Grande Vitória.</p><a [href]="csvUrl">↓ Exportar resultados em CSV</a></section>
+  <section class="metrics" aria-label="Indicadores gerais"><article><span>Total de relatos</span><strong>{{summary.total}}</strong></article><article><span>Recebidos</span><strong>{{summary.recebidas}}</strong></article><article><span>Em análise</span><strong>{{summary.emAnalise}}</strong></article><article><span>Resolvidos</span><strong>{{summary.resolvidas}}</strong></article></section>
+  <section class="filter-bar" aria-label="Filtros">
+    <label>Categoria<select [(ngModel)]="categoria" (ngModelChange)="filter()"><option value="">Todas</option><option *ngFor="let c of categorias" [value]="c">{{label(c)}}</option></select></label>
+    <label>Prioridade<select [(ngModel)]="prioridade" (ngModelChange)="filter()"><option value="">Todas</option><option *ngFor="let p of prioridades" [value]="p">{{label(p)}}</option></select></label>
+    <label>Situação<select [(ngModel)]="situacao" (ngModelChange)="filter()"><option value="">Todas</option><option value="RECEBIDA">Recebida</option><option value="EM_ANALISE">Em análise</option><option value="RESOLVIDA">Resolvida</option></select></label>
+    <button (click)="load()" [disabled]="loading">↻ Atualizar</button>
+  </section>
+  <p role="status" aria-live="polite">{{loading ? 'Carregando ocorrências…' : total + ' ocorrências encontradas'}}</p><p class="error" role="alert" *ngIf="error">{{error}}</p>
+  <section class="panel-grid"><div class="panel-card map-panel"><h2>Onde precisamos agir</h2><p class="privacy">Mapa dos relatos desta página.</p><div id="dashboard-map" class="map" aria-label="Mapa de ocorrências"></div></div>
+    <div class="panel-card"><h2>Relatos recentes</h2><p class="privacy">Anexos são preservados para a gestão.</p>
+      <article class="item" *ngFor="let item of items"><div><small>{{item.protocolo}} · {{item.criadaEm | date:'dd/MM/yyyy HH:mm'}}</small><h3>{{label(item.categoriaSugerida)}}</h3><p>{{item.descricao}}</p><p>{{item.endereco || 'Local marcado no mapa'}}</p><small>{{label(item.situacao)}}</small></div><span [class.critical]="item.prioridadeSugerida==='CRITICA'">{{label(item.prioridadeSugerida)}}</span></article>
+      <p *ngIf="!loading && !items.length && !error">Nenhum relato com esses filtros.</p>
+      <nav class="pagination" aria-label="Paginação"><button (click)="changePage(-1)" [disabled]="page===0 || loading">Anterior</button><span>{{page+1}} / {{pages || 1}}</span><button (click)="changePage(1)" [disabled]="page+1>=pages || loading">Próxima</button></nav>
+    </div></section>
+</main>`})
+export class PainelComponent implements AfterViewInit, OnDestroy {
+  summary={total:0,recebidas:0,emAnalise:0,resolvidas:0}; items:Denuncia[]=[];
+  categorias=['BURACO_VIA','ACESSIBILIDADE','ILUMINACAO','LIMPEZA_URBANA','SEGURANCA','OUTROS'];
+  prioridades=['BAIXA','MEDIA','ALTA','CRITICA']; categoria=''; prioridade=''; situacao='';
+  total=0; pages=0; page=0; loading=false; error='';
+  private map?:L.Map; private markers=L.layerGroup(); private request?:Subscription;
+  constructor(private api:ApiService, private cdr:ChangeDetectorRef){}
+  get filters(){return Object.fromEntries(Object.entries({categoria:this.categoria,prioridade:this.prioridade,situacao:this.situacao}).filter(([,value])=>value));}
+  get csvUrl(){return this.api.csvUrl(this.filters);}
+  ngAfterViewInit(){this.map=L.map('dashboard-map').setView([-20.3155,-40.3128],11);L.tileLayer('http://localhost:8080/api/localizacao/mapa/{z}/{x}/{y}.png',{attribution:'© LocationIQ © OpenStreetMap'}).addTo(this.map);this.markers.addTo(this.map);this.load();}
+  filter(){this.page=0;this.load();}
+  changePage(delta:number){this.page+=delta;this.load();}
+  load(){this.request?.unsubscribe();this.loading=true;this.error='';this.request=forkJoin({summary:this.api.summary(),reports:this.api.list({...this.filters,pagina:this.page,tamanho:6})}).subscribe({next:({summary,reports})=>{this.summary=summary;this.items=reports.itens;this.total=reports.total;this.pages=reports.totalPaginas;this.markers.clearLayers();for(const item of this.items){const popup=document.createElement('span');popup.textContent=this.label(item.categoriaSugerida)+' — '+this.label(item.prioridadeSugerida);L.circleMarker([item.latitude,item.longitude],{radius:9,color:item.prioridadeSugerida==='CRITICA'?'#c9352b':'#1351b4',fillOpacity:.8}).bindPopup(popup).addTo(this.markers);}this.loading=false;this.cdr.detectChanges();},error:()=>{this.error='Não foi possível carregar o painel. Tente atualizar novamente.';this.loading=false;this.cdr.detectChanges();}});}
+  label(value:string){return value.replaceAll('_',' ').toLowerCase().replace(/\b\w/g,l=>l.toUpperCase());}
+  ngOnDestroy(){this.request?.unsubscribe();this.map?.remove();}
+}

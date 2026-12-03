@@ -1,4 +1,4 @@
-import { Component, AfterViewInit } from '@angular/core';
+import { ChangeDetectorRef, Component, AfterViewInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import * as L from 'leaflet';
@@ -30,17 +30,18 @@ import { ApiService, Categoria, Denuncia } from './api.service';
 </main>
 <ng-template #confirmation><main class="confirmation"><div class="check">✓</div><p class="eyebrow">Denúncia recebida</p><h1>Obrigado por colaborar.</h1><p>Guarde este protocolo para referência.</p><strong>{{success?.protocolo}}</strong><div class="classification"><span>Categoria sugerida: <b>{{label(success?.categoriaSugerida)}}</b></span><span>Prioridade: <b>{{label(success?.prioridadeSugerida)}}</b></span><p>{{success?.justificativaIa}}</p></div><a class="submit" href="/">Fazer outra denúncia</a></main></ng-template>`
 })
-export class DenunciarComponent implements AfterViewInit {
+export class DenunciarComponent implements AfterViewInit, OnDestroy {
   types:{value:Categoria,label:string}[]=[{value:'BURACO_VIA',label:'Buraco ou via'},{value:'ACESSIBILIDADE',label:'Acessibilidade'},{value:'ILUMINACAO',label:'Iluminação'},{value:'LIMPEZA_URBANA',label:'Limpeza'},{value:'SEGURANCA',label:'Segurança'},{value:'OUTROS',label:'Outro'}];
   categoria:Categoria='BURACO_VIA'; descricao=''; consulta=''; latitude=-20.3155; longitude=-40.3128; fotos:File[]=[]; sugestoes:any[]=[]; error=''; sending=false; success?:Denuncia; private map?:L.Map; private marker?:L.Marker; private buscaTimer?:ReturnType<typeof setTimeout>;
-  constructor(private api:ApiService) {}
+  constructor(private api:ApiService, private cdr:ChangeDetectorRef) {}
   ngAfterViewInit(){this.map=L.map('report-map').setView([this.latitude,this.longitude],12);L.tileLayer('http://localhost:8080/api/localizacao/mapa/{z}/{x}/{y}.png',{attribution:'© LocationIQ © OpenStreetMap'}).addTo(this.map);this.setPin(this.latitude,this.longitude);this.map.on('click',e=>this.setPin(e.latlng.lat,e.latlng.lng));}
   setPin(lat:number,lng:number){this.latitude=lat;this.longitude=lng;if(!this.map)return;if(!this.marker){const icon=L.divIcon({className:'report-pin',html:'<span>●</span>',iconSize:[34,34],iconAnchor:[17,34]});this.marker=L.marker([lat,lng],{draggable:true,icon}).addTo(this.map);this.marker.on('dragend',()=>{const p=this.marker!.getLatLng();this.latitude=p.lat;this.longitude=p.lng;});}else this.marker.setLatLng([lat,lng]);this.map.setView([lat,lng],16);}
   aoDigitarEndereco(){clearTimeout(this.buscaTimer);if(this.consulta.trim().length<3){this.sugestoes=[];return;}this.buscaTimer=setTimeout(()=>this.buscarEndereco(),350);}
-  buscarEndereco(){if(this.consulta.trim().length<3)return;fetch('http://localhost:8080/api/localizacao/sugestoes?q='+encodeURIComponent(this.consulta)).then(r=>r.ok?r.json():Promise.reject()).then(items=>this.sugestoes=items).catch(()=>this.error='Não foi possível buscar o endereço. Marque o pino diretamente no mapa.');}
+  buscarEndereco(){if(this.consulta.trim().length<3)return;const query=this.consulta;fetch('http://localhost:8080/api/localizacao/sugestoes?q='+encodeURIComponent(query)).then(r=>r.ok?r.json():Promise.reject()).then(items=>{if(query===this.consulta){this.sugestoes=items;this.cdr.detectChanges();}}).catch(()=>{this.error='Não foi possível buscar o endereço. Marque o pino diretamente no mapa.';this.cdr.detectChanges();});}
   selecionar(item:any){this.consulta=item.displayName;this.sugestoes=[];this.setPin(Number(item.latitude),Number(item.longitude));}
   onFiles(event:Event){const files=Array.from((event.target as HTMLInputElement).files||[]);const selected=[...this.fotos,...files];if(selected.length>3||selected.some(f=>f.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type))){this.error='Use no máximo 3 fotos JPG, PNG ou WebP de até 5 MB.';return;}this.fotos=selected;this.error='';}
   remove(i:number){this.fotos.splice(i,1);}
-  enviar(){if(!this.descricao.trim()){this.error='Descreva o problema antes de enviar.';return;}this.sending=true;this.error='';this.api.create({descricao:this.descricao,categoria:this.categoria,endereco:this.consulta,latitude:this.latitude,longitude:this.longitude},this.fotos).subscribe({next:r=>{this.success=r;this.sending=false;},error:e=>{this.error=e.error?.mensagem||'Não foi possível enviar agora.';this.sending=false;}});}
+  enviar(){if(this.sending)return;if(!this.descricao.trim()){this.error='Descreva o problema antes de enviar.';return;}this.sending=true;this.error='';this.api.create({descricao:this.descricao,categoria:this.categoria,endereco:this.consulta,latitude:this.latitude,longitude:this.longitude},this.fotos).subscribe({next:r=>{this.success=r;this.sending=false;this.cdr.detectChanges();window.scrollTo(0,0);},error:e=>{this.error=e.error?.mensagem||'Não foi possível enviar agora.';this.sending=false;this.cdr.detectChanges();}});}
+  ngOnDestroy(){clearTimeout(this.buscaTimer);this.map?.remove();}
   label(value?:string){return (value||'').replaceAll('_',' ').toLowerCase().replace(/\b\w/g,l=>l.toUpperCase());}
 }

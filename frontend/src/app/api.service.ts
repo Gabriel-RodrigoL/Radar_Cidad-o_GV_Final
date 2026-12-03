@@ -7,6 +7,7 @@ export interface Denuncia { protocolo:string; descricao:string; endereco:string|
   private base='http://localhost:8080/api/denuncias';
   constructor(private http:HttpClient) {}
   create(payload: Record<string,unknown>, fotos:File[]) { const form=new FormData(); form.append('denuncia',new Blob([JSON.stringify(payload)],{type:'application/json'})); fotos.forEach(f=>form.append('fotos',f)); return this.http.post<Denuncia>(this.base,form); }
-  list(){return this.http.get<{itens:Denuncia[]}>(this.base);}
+  list(filters:Record<string,string|number>={}){return this.http.get<{itens:Denuncia[];total:number;totalPaginas:number}>(this.base,{params:filters});}
+  csvUrl(filters:Record<string,string|number>={}){return this.base+'/exportar.csv?'+new URLSearchParams(Object.entries(filters).map(([key,value])=>[key,String(value)])).toString();}
   summary(){return this.http.get<{total:number;recebidas:number;emAnalise:number;resolvidas:number}>(this.base+'/resumo');}
 }
