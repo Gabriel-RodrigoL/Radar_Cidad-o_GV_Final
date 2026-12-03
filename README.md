@@ -1,11 +1,13 @@
 # Radar Cidadão GV — Projeto final
 
+A evolução da versão final, contratos de consulta, TDD, arquitetura e limites conhecidos estão em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
 Plataforma cidadã para registrar problemas urbanos na Grande Vitória. O fluxo público prioriza uma denúncia simples por endereço ou pino no mapa, com anexos de fotos. Um painel separado exibe dados agregados e ocorrências sem expor anexos.
 
 ## Funcionalidades do MVP
 
 - Denúncia anônima com categoria, descrição, endereço/pino e até três fotos.
-- Geocodificação de endereço via Nominatim/OpenStreetMap e ajuste manual no mapa Leaflet.
+- Busca de endereço e mapas via LocationIQ, com ajuste manual no mapa Leaflet.
 - Classificação de categoria e prioridade pelo Groq, com contingência local se a API não estiver disponível.
 - Protocolo de confirmação, persistência H2 e arquivos locais ignorados pelo Git.
 - Painel público com mapa, métricas, listagem e exportação CSV. Fotos não aparecem no painel.
