@@ -48,13 +48,26 @@ Para as sugestões de endereço, configure também `LOCATIONIQ_TOKEN` no termina
 
 ## API
 
+## Área administrativa
+
+Antes de iniciar o backend, configure uma credencial longa e aleatória no ambiente:
+
+```powershell
+$env:ADMIN_API_TOKEN = "sua_credencial_aleatoria"
+```
+
+Abra `http://localhost:4200/gestao` e informe essa credencial para consultar os relatos e atualizar a situação. Ao sair ou recarregar, é necessário entrar novamente. O servidor bloqueia o acesso sem credencial válida, inclusive pela API. Sem a variável configurada, a administração fica indisponível. Nunca coloque a credencial no Git. Os serviços Groq e LocationIQ também exigem as respectivas variáveis de ambiente.
+
+## Rotas HTTP
+
 | Método | Rota | Uso |
 | --- | --- | --- |
 | `POST` | `/api/denuncias` | Cria denúncia multipart com a parte JSON `denuncia` e fotos opcionais. |
 | `GET` | `/api/denuncias` | Lista denúncias para o painel. |
 | `GET` | `/api/denuncias/resumo` | Retorna indicadores. |
 | `GET` | `/api/denuncias/exportar.csv` | Exporta dados públicos. |
-| `PATCH` | `/api/denuncias/{id}/situacao` | Prepara atualização administrativa futura. |
+| `GET` | `/api/admin/denuncias` | Listagem administrativa protegida. |
+| `PATCH` | `/api/denuncias/{id}/situacao` | Atualização protegida por credencial administrativa. |
 
 ## Limites e privacidade
 

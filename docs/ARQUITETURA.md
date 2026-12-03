@@ -31,10 +31,10 @@ O workflow Quality roda testes do backend e build do Angular. Não usa tokens de
 
 ## Limitações conhecidas e preparação para publicação
 
-- A atualização de situação ainda é uma API de demonstração sem autenticação. Precisa de autorização administrativa antes de exposição pública.
+- A gestão em `/gestao` e a atualização de situação exigem `Authorization: Bearer` com `ADMIN_API_TOKEN`. Sem configuração, ficam indisponíveis (503); credencial ausente/incorreta retorna 401. O navegador mantém a credencial somente na memória da tela, sem cookies ou armazenamento persistente. Para implantação pública, usar HTTPS, token aleatório longo, rotação e preferencialmente identidade individual com auditoria.
 - Anexos permanecem locais. Validação pelo conteúdo real do arquivo, compensação em falhas de persistência e migração para armazenamento gerenciado ainda precisam ser implementadas.
 - O mapa depende do token LocationIQ; a classificação depende de Groq e pode recorrer às regras locais.
-- Não há testes de interação do frontend ou teste visual automatizado nesta etapa. O build não substitui a conferência no navegador.
+- Validação manual no navegador executada: descrição obrigatória, criação com protocolo, confirmação, painel atualizado, filtro com estado vazio, credencial inválida, entrada autorizada, mudança de situação e saída. Testes visuais automatizados ainda não foram adicionados.
 - H2 atende à demonstração local; migração PostgreSQL e versionamento de schema são próximos passos.
 
 ## Roteiro de aceite manual
