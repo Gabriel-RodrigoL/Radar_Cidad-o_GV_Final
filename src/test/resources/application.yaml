@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:radar-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+app:
+  uploads-directory: ./target/test-uploads
+  groq:
+    api-key: ''
+    model: unused-in-tests
