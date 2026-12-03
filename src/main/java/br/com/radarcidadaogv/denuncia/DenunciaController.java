@@ -14,13 +14,13 @@ public class DenunciaController {
     @ResponseStatus(HttpStatus.CREATED)
     public DenunciaResponse criar(@Valid @RequestPart("denuncia") CriarDenunciaRequest request, @RequestPart(value = "fotos", required = false) List<MultipartFile> fotos) { return map(service.criar(request, fotos == null ? List.of() : fotos)); }
     @GetMapping public Map<String, Object> listar(@RequestParam(defaultValue = "0") int pagina, @RequestParam(defaultValue = "12") int tamanho, @RequestParam(required = false) Categoria categoria, @RequestParam(required = false) Prioridade prioridade, @RequestParam(required = false) Situacao situacao) {
-        List<DenunciaResponse> content = service.listar(pagina, tamanho).getContent().stream().map(this::map).filter(item -> (categoria == null || item.categoriaSugerida() == categoria) && (prioridade == null || item.prioridadeSugerida() == prioridade) && (situacao == null || item.situacao() == situacao)).toList();
-        return Map.of("itens", content, "pagina", pagina, "tamanho", tamanho);
+        var page = service.listar(pagina, tamanho, categoria, prioridade, situacao);
+        return Map.of("itens", page.getContent().stream().map(this::map).toList(), "pagina", page.getNumber(), "tamanho", page.getSize(), "total", page.getTotalElements(), "totalPaginas", page.getTotalPages());
     }
     @GetMapping("/resumo") public DenunciaService.Resumo resumo() { return service.resumo(); }
     @PatchMapping("/{id}/situacao") public DenunciaResponse atualizar(@PathVariable Long id, @RequestParam Situacao situacao) { return map(service.atualizarSituacao(id, situacao)); }
-    @GetMapping(value = "/exportar.csv", produces = "text/csv") public ResponseEntity<byte[]> csv() {
-        String body = "protocolo,categoria,prioridade,situacao,endereco,criada_em\n" + service.listar(0, 50).getContent().stream().map(item -> String.join(",", quote(item.getProtocolo()), item.getCategoriaSugerida().name(), item.getPrioridadeSugerida().name(), item.getSituacao().name(), quote(item.getEndereco()), item.getCriadaEm().toString())).collect(Collectors.joining("\n"));
+    @GetMapping(value = "/exportar.csv", produces = "text/csv") public ResponseEntity<byte[]> csv(@RequestParam(required = false) Categoria categoria, @RequestParam(required = false) Prioridade prioridade, @RequestParam(required = false) Situacao situacao) {
+        String body = "protocolo,categoria,prioridade,situacao,endereco,criada_em\n" + service.exportar(categoria, prioridade, situacao).stream().map(item -> String.join(",", quote(item.getProtocolo()), item.getCategoriaSugerida().name(), item.getPrioridadeSugerida().name(), item.getSituacao().name(), quote(item.getEndereco()), item.getCriadaEm().toString())).collect(Collectors.joining("\n"));
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=denuncias.csv").contentType(new MediaType("text", "csv", StandardCharsets.UTF_8)).body(body.getBytes(StandardCharsets.UTF_8));
     }
     private String quote(String value) { return "\"" + (value == null ? "" : value.replace("\"", "\"\"")) + "\""; }
