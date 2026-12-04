@@ -36,7 +36,7 @@ pnpm start
 
 3. Abra `http://localhost:4200`.
 
-O backend estará em `http://localhost:8080`. Para usar a classificação real, defina a chave antes de iniciar o backend:
+O backend estará em `http://localhost:8081`. Para usar a classificação real, defina a chave antes de iniciar o backend:
 
 ```powershell
 $env:GROQ_API_KEY = "sua_chave"
