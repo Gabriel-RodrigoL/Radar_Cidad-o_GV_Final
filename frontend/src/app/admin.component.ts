@@ -13,8 +13,8 @@ export class AdminComponent {
   constructor(private http:HttpClient,private cdr:ChangeDetectorRef){}
   private get options(){return {headers:new HttpHeaders({Authorization:'Bearer '+this.token})};}
   login(){this.page=0;this.load();}
-  load(){this.busy=true;this.error='';this.http.get<{itens:Registro[];totalPaginas:number}>('http://localhost:8080/api/admin/denuncias?pagina='+this.page,this.options).subscribe({next:r=>{this.items=r.itens;this.pages=r.totalPaginas;this.authorized=true;this.busy=false;this.cdr.detectChanges();},error:e=>this.fail(e)});}
-  save(item:Registro){this.busy=true;this.error='';this.message='';this.http.patch('http://localhost:8080/api/denuncias/'+item.id+'/situacao?situacao='+item.situacao,{},this.options).subscribe({next:()=>{this.message='Situação atualizada com sucesso.';this.load();},error:e=>{this.fail(e);if(this.authorized)this.load();}});}
+  load(){this.busy=true;this.error='';this.http.get<{itens:Registro[];totalPaginas:number}>('http://localhost:8081/api/admin/denuncias?pagina='+this.page,this.options).subscribe({next:r=>{this.items=r.itens;this.pages=r.totalPaginas;this.authorized=true;this.busy=false;this.cdr.detectChanges();},error:e=>this.fail(e)});}
+  save(item:Registro){this.busy=true;this.error='';this.message='';this.http.patch('http://localhost:8081/api/denuncias/'+item.id+'/situacao?situacao='+item.situacao,{},this.options).subscribe({next:()=>{this.message='Situação atualizada com sucesso.';this.load();},error:e=>{this.fail(e);if(this.authorized)this.load();}});}
   private fail(e:any){this.busy=false;this.error=e.status===503?'A gestão ainda não foi configurada no servidor.':e.status===401?'Credencial inválida. Entre novamente.':'Falha na comunicação. Tente novamente.';if(e.status===401)this.logout();this.cdr.detectChanges();}
   logout(){this.token='';this.authorized=false;this.items=[];this.message='';}
 }
